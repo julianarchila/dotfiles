@@ -93,6 +93,7 @@ link_dotfiles() {
   stow --dir="$ROOT" --target="$HOME" --restow home
   link_claude_skills
   link_macos_skills
+  link_global_instructions
 }
 
 # Stow only folds ~/.agents into a single symlink when the target is absent, and
@@ -141,6 +142,28 @@ link_macos_skills() {
     done
     find "$dir" -maxdepth 1 -type l ! -exec test -e {} \; -delete
   done
+}
+
+# One instructions file for every agent. Claude Code reads ~/.claude/CLAUDE.md,
+# Codex reads $CODEX_HOME/AGENTS.md and OpenCode reads ~/.config/opencode/AGENTS.md.
+global_instruction_paths() {
+  printf '%s\n' \
+    "$HOME/.claude/CLAUDE.md" \
+    "${CODEX_HOME:-$HOME/.codex}/AGENTS.md" \
+    "$HOME/.config/opencode/AGENTS.md"
+}
+
+link_global_instructions() {
+  local path stamp
+  stamp="$(date +%Y%m%d%H%M%S)"
+  while IFS= read -r path; do
+    mkdir -p "$(dirname "$path")"
+    if [[ -e "$path" && ! -L "$path" ]]; then
+      info "Moving unmanaged $path to $path.bak-$stamp"
+      mv "$path" "$path.bak-$stamp"
+    fi
+    ln -sfn "$HOME/.agents/AGENTS.md" "$path"
+  done < <(global_instruction_paths)
 }
 
 ensure_mise() {
@@ -341,13 +364,17 @@ on_path() {
 }
 
 doctor() {
-  local failures=0 label tool
+  local failures=0 label tool path
 
   info "Checking dotfiles health"
   label="~/.agents is folded into the repository"
   check links_to_repo "$HOME/.agents" .agents
   label="~/.claude/settings.json is managed by the repository"
   check links_to_repo "$HOME/.claude/settings.json" .claude/settings.json
+  while IFS= read -r path; do
+    label="${path/#$HOME/~} links to ~/.agents/AGENTS.md"
+    check links_to_repo "$path" .agents/AGENTS.md
+  done < <(global_instruction_paths)
   label="~/.claude/skills has no broken links"
   check no_broken_links "$HOME/.claude/skills"
   if [[ "$OS" == "Darwin" ]]; then

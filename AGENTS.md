@@ -9,7 +9,8 @@ links `home/` into `$HOME` with GNU Stow.
 |---|---|---|
 | `home/.config/` | `~/.config/` | ghostty, mise, nvim, rex, zed |
 | `home/.agents/` | `~/.agents` | One symlink to the whole directory. Shared agent skills plus the `npx skills` lockfile. |
-| `home/.claude/settings.json` | `~/.claude/settings.json` | The only Claude Code file we manage. |
+| `home/.agents/AGENTS.md` | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md` | Global instructions for every agent. Linked by `./dot`, not Stow. |
+| `home/.claude/settings.json` | `~/.claude/settings.json` | The only Claude Code settings file we manage. |
 | `macos/skills/` | `~/.claude/skills/`, `~/.config/opencode/skills/` | Skills that only work on the Mac. Linked by `./dot`, not Stow. |
 | `packages/macos/Brewfile`, `packages/ubuntu/apt.txt` | n/a | System packages per OS. |
 
@@ -44,6 +45,14 @@ links `home/` into `$HOME` with GNU Stow.
 - Do not commit anything under `~/.claude/skills/`. It also holds Claude Code
   state (`.trash`).
 
+## Global instructions
+
+`home/.agents/AGENTS.md` holds instructions that apply to every agent in every
+project. Edit it there. `./dot` symlinks it to the global file each agent reads:
+`~/.claude/CLAUDE.md` for Claude Code, `$CODEX_HOME/AGENTS.md` (default
+`~/.codex`) for Codex, and `~/.config/opencode/AGENTS.md` for OpenCode. Keep it
+short; every session loads it. Put task-specific guidance in a skill instead.
+
 ## Claude Code settings
 
 `home/.claude/settings.json` keeps Claude Code minimal. It turns off claude.ai
@@ -58,6 +67,8 @@ and is not tracked.
 
 - `~/.agents` is a real directory instead of a symlink. Stow then links each
   skill on its own, and new installs land outside the repo.
+- `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, or
+  `~/.config/opencode/AGENTS.md` is not a link to `~/.agents/AGENTS.md`.
 - `~/.claude/settings.json` is a real file. A tool replaced the symlink. Fold
   the changes you want back into `home/.claude/settings.json`.
 
