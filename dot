@@ -372,7 +372,7 @@ doctor() {
   label="~/.claude/settings.json is managed by the repository"
   check links_to_repo "$HOME/.claude/settings.json" .claude/settings.json
   while IFS= read -r path; do
-    label="${path/#$HOME/~} links to ~/.agents/AGENTS.md"
+    label="~${path#"$HOME"} links to ~/.agents/AGENTS.md"
     check links_to_repo "$path" .agents/AGENTS.md
   done < <(global_instruction_paths)
   label="~/.claude/skills has no broken links"
