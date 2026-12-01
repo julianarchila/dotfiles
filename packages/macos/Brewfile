@@ -3,9 +3,11 @@ tap "oven-sh/bun"
 
 # Core dotfiles tooling.
 brew "bun"
+brew "fzf"
 brew "git"
 brew "mise"
 brew "neovim"
+brew "ripgrep"
 brew "starship"
 brew "stow"
 brew "tmux"

@@ -1,47 +1,48 @@
-vim.g.mapleader = " "
--- vim.keymap.set("n", "<leader>e", vim.cmd.Ex)
-vim.keymap.set("n", "<leader>e", vim.cmd.NvimTreeToggle)
+local map = vim.keymap.set
 
--- Window saving, closing, ..
-vim.keymap.set("n", "<leader>w", ":w<cr>")
-vim.keymap.set("n", "<leader>wq", ":wq<cr>")
+-- Save (ZZ saves and quits)
+map("n", "<leader>w", "<cmd>w<cr>")
 
--- Better window navigation
-vim.keymap.set("n", "<C-h>", ":wincmd h<CR>")
-vim.keymap.set("n", "<C-j>", ":wincmd j<CR>")
-vim.keymap.set("n", "<C-k>", ":wincmd k<CR>")
-vim.keymap.set("n", "<C-l>", ":wincmd l<CR>")
+-- Move selected lines up or down
+map("v", "J", ":m '>+1<CR>gv=gv")
+map("v", "K", ":m '<-2<CR>gv=gv")
 
--- move selected text up or down
-vim.keymap.set("v", "J", ":m '>+1<CR>gv=gv")
-vim.keymap.set("v", "K", ":m '<-2<CR>gv=gv")
+map("n", "J", "mzJ`z")
 
-vim.keymap.set("n", "J", "mzJ`z")
+-- Half page up or down, centered
+map("n", "<C-d>", "<C-d>zz")
+map("n", "<C-u>", "<C-u>zz")
 
---half page up or down
-vim.keymap.set("n", "<C-d>", "<C-d>zz")
-vim.keymap.set("n", "<C-u>", "<C-u>zz")
+-- Paste over a selection and keep the register
+map("x", "<leader>p", '"_dP')
 
--- greatest remap ever
-vim.keymap.set("x", "<leader>p", '"_dP') --paste over and keep previous text
+-- System clipboard
+map({ "n", "v" }, "<leader>y", '"+y')
+map("n", "<leader>Y", '"+Y')
 
--- next greatest remap ever: copy to system clipboard
-vim.keymap.set("n", "<leader>y", '"+y')
-vim.keymap.set("v", "<leader>y", '"+y')
-vim.keymap.set("n", "<leader>Y", '"+Y')
+-- Delete without yanking
+map({ "n", "v" }, "<leader>d", '"_d')
 
--- same of above but for deliting
-vim.keymap.set("n", "<leader>d", '"_d')
-vim.keymap.set("v", "<leader>d", '"_d')
+-- Buffers
+map("n", "H", "<cmd>bprevious<CR>")
+map("n", "L", "<cmd>bnext<CR>")
+map("n", "<leader>q", "<cmd>bd<CR>")
+map("n", "<M-w>", "<cmd>bd!<CR>")
 
--- Buffer navigation
-vim.keymap.set("n", "H", "<cmd>bprevious<CR>")
-vim.keymap.set("n", "L", "<cmd>bnext<CR>")
-vim.keymap.set("n", "<leader>q", "<cmd>bd<CR>")
-vim.keymap.set("n", "<M-w>", "<cmd>bd!<CR>")
+-- Resize splits
+map("n", "<A-h>", "<cmd>vertical resize -3<CR>")
+map("n", "<A-l>", "<cmd>vertical resize +3<CR>")
+map("n", "<A-j>", "<cmd>resize -3<CR>")
+map("n", "<A-k>", "<cmd>resize +3<CR>")
 
---replace current word
-vim.keymap.set("n", "<leader>s", ":%s/\\<<C-r><C-w>\\>/<C-r><C-w>/gI<Left><Left><Left>")
+-- Toggle comments with the built-in `gc`. Terminals send Ctrl+/ as <C-_>.
+for _, lhs in ipairs({ "<C-/>", "<C-_>" }) do
+	map("n", lhs, "gcc", { remap = true, desc = "Toggle comment" })
+	map("x", lhs, "gc", { remap = true, desc = "Toggle comment" })
+end
 
--- make file executable
-vim.keymap.set("n", "<leader>x", "<cmd>!chmod +x %<CR>", { silent = true })
+-- Replace the word under the cursor
+map("n", "<leader>s", ":%s/\\<<C-r><C-w>\\>/<C-r><C-w>/gI<Left><Left><Left>")
+
+-- Make the file executable
+map("n", "<leader>X", "<cmd>!chmod +x %<CR>", { silent = true })

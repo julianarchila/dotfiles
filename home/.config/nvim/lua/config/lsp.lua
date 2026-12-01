@@ -1,132 +1,124 @@
--- Diagnostic Config
--- See :help vim.diagnostic.Opts
+-- Configs come from nvim-lspconfig's `lsp/` directory. Binaries come from
+-- Mason (see lua/plugins/lsp.lua), which init.lua puts on PATH.
+vim.lsp.enable({
+	"tsc", -- TypeScript 7 native server (`tsc --lsp`), formerly tsgo
+	"oxlint",
+	"tailwindcss",
+	"html",
+	"jsonls",
+	"lua_ls",
+	"clangd",
+	"cmake",
+	"glsl_analyzer",
+	"gopls",
+	"pyright",
+	"phpactor",
+})
+
+-- lspconfig's `tsc` config finds a TypeScript 7 binary by running
+-- `tsc --version` on the project's and the global tsc. Both calls block the
+-- UI (~120 ms) when opening the first TS file of a project. Read the
+-- project's version from its package.json instead, and fall back to the
+-- `tsc` on PATH (TypeScript 7 from Mason).
+local lockfiles = { "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock" }
+
+local function project_tsc(root)
+	local ok, pkg = pcall(function()
+		local path = vim.fs.joinpath(root, "node_modules/typescript/package.json")
+		return vim.json.decode(table.concat(vim.fn.readfile(path), "\n"))
+	end)
+	local major = ok and type(pkg) == "table" and tonumber(tostring(pkg.version):match("^(%d+)%."))
+	if major and major >= 7 then
+		return vim.fs.joinpath(root, "node_modules/.bin/tsc")
+	end
+end
+
+vim.lsp.config("tsc", {
+	cmd = function(dispatchers, config)
+		local bin = (config.root_dir and project_tsc(config.root_dir)) or "tsc"
+		return vim.lsp.rpc.start({ bin, "--lsp", "--stdio" }, dispatchers)
+	end,
+	root_dir = function(bufnr, on_dir)
+		-- Leave Deno projects to denols.
+		if vim.fs.root(bufnr, { "deno.json", "deno.jsonc", "deno.lock" }) then
+			return
+		end
+		on_dir(vim.fs.root(bufnr, { lockfiles, ".git" }) or vim.fn.getcwd())
+	end,
+})
+
+-- One position encoding for every client, so mixed servers in one buffer
+-- (e.g. clangd + another) don't warn.
+vim.lsp.config("*", {
+	capabilities = { general = { positionEncodings = { "utf-16" } } },
+})
+
 vim.diagnostic.config({
 	severity_sort = true,
 	float = { border = "rounded", source = "if_many" },
 	underline = { severity = vim.diagnostic.severity.ERROR },
-	signs = vim.g.have_nerd_font and {
+	virtual_text = { source = "if_many", spacing = 2 },
+	signs = {
 		text = {
 			[vim.diagnostic.severity.ERROR] = "󰅚 ",
 			[vim.diagnostic.severity.WARN] = "󰀪 ",
 			[vim.diagnostic.severity.INFO] = "󰋽 ",
 			[vim.diagnostic.severity.HINT] = "󰌶 ",
 		},
-	} or {},
-	virtual_text = {
-		source = "if_many",
-		spacing = 2,
-		format = function(diagnostic)
-			local diagnostic_message = {
-				[vim.diagnostic.severity.ERROR] = diagnostic.message,
-				[vim.diagnostic.severity.WARN] = diagnostic.message,
-				[vim.diagnostic.severity.INFO] = diagnostic.message,
-				[vim.diagnostic.severity.HINT] = diagnostic.message,
-			}
-			return diagnostic_message[diagnostic.severity]
-		end,
 	},
 })
 
--- Broadcast blink.cmp completion capabilities to every LSP server.
-local cmp_caps = require("blink.cmp").get_lsp_capabilities()
-cmp_caps.offsetEncoding = { "utf-16" } -- enforce UTF-16 for all
-cmp_caps.general = cmp_caps.general or {}
-cmp_caps.general.positionEncodings = { "utf-16" }
+local highlight_group = vim.api.nvim_create_augroup("user-lsp-highlight", { clear = true })
 
-vim.lsp.config("*", {
-	capabilities = cmp_caps,
-})
-
--- Autocommand to configure keymaps and other stuff
--- Taken from kickstart.nvim
 vim.api.nvim_create_autocmd("LspAttach", {
-	group = vim.api.nvim_create_augroup("kickstart-lsp-attach", { clear = true }),
+	group = vim.api.nvim_create_augroup("user-lsp-attach", { clear = true }),
 	callback = function(event)
-		local map = function(keys, func, desc, mode)
-			mode = mode or "n"
-			vim.keymap.set(mode, keys, func, { buffer = event.buf, desc = "LSP: " .. desc })
+		local buf = event.buf
+		local function map(keys, func, desc, mode)
+			vim.keymap.set(mode or "n", keys, func, { buffer = buf, desc = "LSP: " .. desc })
 		end
-
-		map("gd", require("telescope.builtin").lsp_definitions, "[G]oto [D]efinition")
-		map("<leader>vd", vim.diagnostic.open_float, "")
-		map("<leader>rn", vim.lsp.buf.rename, "[R]e[n]ame")
-		map("<leader>ca", vim.lsp.buf.code_action, "[G]oto Code [A]ction", { "n", "x" })
-		map("<leader>gr", require("telescope.builtin").lsp_references, "[G]oto [R]eferences")
-
-		-- Jump to the implementation of the word under your cursor.
-		--  Useful when your language has ways of declaring types without an actual implementation.
-		map("gri", require("telescope.builtin").lsp_implementations, "[G]oto [I]mplementation")
-
-		-- WARN: This is not Goto Definition, this is Goto Declaration.
-		--  For example, in C this would take you to the header.
-		map("gD", vim.lsp.buf.declaration, "[G]oto [D]eclaration")
-
-		-- Fuzzy find all the symbols in your current document.
-		--  Symbols are things like variables, functions, types, etc.
-		map("gO", require("telescope.builtin").lsp_document_symbols, "Open Document Symbols")
-
-		-- Fuzzy find all the symbols in your current workspace.
-		--  Similar to document symbols, except searches over your entire project.
-		map("gW", require("telescope.builtin").lsp_dynamic_workspace_symbols, "Open Workspace Symbols")
-
-		-- Jump to the type of the word under your cursor.
-		--  Useful when you're not sure what type a variable is and you want to see
-		--  the definition of its *type*, not where it was *defined*.
-		map("grt", require("telescope.builtin").lsp_type_definitions, "[G]oto [T]ype Definition")
-
-		-- This function resolves a difference between neovim nightly (version 0.11) and stable (version 0.10)
-		---@param client vim.lsp.Client
-		---@param method vim.lsp.protocol.Method
-		---@param bufnr? integer some lsp support methods only in specific files
-		---@return boolean
-		local function client_supports_method(client, method, bufnr)
-			if vim.fn.has("nvim-0.11") == 1 then
-				return client:supports_method(method, bufnr)
-			else
-				return client.supports_method(method, { bufnr = bufnr })
+		local function fzf(picker)
+			return function()
+				require("fzf-lua")[picker]()
 			end
 		end
 
-		-- The following two autocommands are used to highlight references of the
-		-- word under your cursor when your cursor rests there for a little while.
-		--    See `:help CursorHold` for information about when this is executed
-		--
-		-- When you move your cursor, the highlights will be cleared (the second autocommand).
+		-- Neovim also maps grn, gra, grr, gri, grt, gO and K by default.
+		map("gd", fzf("lsp_definitions"), "Go to definition")
+		map("gD", vim.lsp.buf.declaration, "Go to declaration")
+		map("<leader>gr", fzf("lsp_references"), "References")
+		map("gri", fzf("lsp_implementations"), "Go to implementation")
+		map("grt", fzf("lsp_typedefs"), "Go to type definition")
+		map("gO", fzf("lsp_document_symbols"), "Document symbols")
+		map("gW", fzf("lsp_live_workspace_symbols"), "Workspace symbols")
+		map("<leader>rn", vim.lsp.buf.rename, "Rename")
+		map("<leader>ca", vim.lsp.buf.code_action, "Code action", { "n", "x" })
+		map("<leader>vd", vim.diagnostic.open_float, "Line diagnostics")
+
 		local client = vim.lsp.get_client_by_id(event.data.client_id)
-		if
-			client
-			and client_supports_method(client, vim.lsp.protocol.Methods.textDocument_documentHighlight, event.buf)
-		then
-			local highlight_augroup = vim.api.nvim_create_augroup("kickstart-lsp-highlight", { clear = false })
-			vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
-				buffer = event.buf,
-				group = highlight_augroup,
-				callback = vim.lsp.buf.document_highlight,
-			})
-
-			vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
-				buffer = event.buf,
-				group = highlight_augroup,
-				callback = vim.lsp.buf.clear_references,
-			})
-
-			vim.api.nvim_create_autocmd("LspDetach", {
-				group = vim.api.nvim_create_augroup("kickstart-lsp-detach", { clear = true }),
-				callback = function(event2)
-					vim.lsp.buf.clear_references()
-					vim.api.nvim_clear_autocmds({ group = "kickstart-lsp-highlight", buffer = event2.buf })
-				end,
-			})
+		if not client then
+			return
 		end
 
-		-- The following code creates a keymap to toggle inlay hints in your
-		-- code, if the language server you are using supports them
-		--
-		-- This may be unwanted, since they displace some of your code
-		if client and client_supports_method(client, vim.lsp.protocol.Methods.textDocument_inlayHint, event.buf) then
+		if client:supports_method("textDocument/inlayHint", buf) then
 			map("<leader>th", function()
-				vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = event.buf }))
-			end, "[T]oggle Inlay [H]ints")
+				vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = buf }), { bufnr = buf })
+			end, "Toggle inlay hints")
+		end
+
+		-- Highlight references to the symbol under the cursor while it rests.
+		if client:supports_method("textDocument/documentHighlight", buf) then
+			vim.api.nvim_clear_autocmds({ group = highlight_group, buffer = buf })
+			vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
+				group = highlight_group,
+				buffer = buf,
+				callback = vim.lsp.buf.document_highlight,
+			})
+			vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "BufLeave" }, {
+				group = highlight_group,
+				buffer = buf,
+				callback = vim.lsp.buf.clear_references,
+			})
 		end
 	end,
 })

@@ -1,8 +1,10 @@
 # Core dotfiles tooling.
 ca-certificates
 curl
+fzf
 git
 neovim
+ripgrep
 stow
 tmux
 unzip

@@ -1,59 +1,37 @@
+-- Everything loads on the first debug keymap.
 return {
-  {
-    "mfussenegger/nvim-dap",
-  },
-  {
-    "jay-babu/mason-nvim-dap.nvim",
-    dependencies = { "williamboman/mason.nvim" },
+	"mfussenegger/nvim-dap",
+	dependencies = {
+		"rcarriga/nvim-dap-ui",
+		"nvim-neotest/nvim-nio",
+		"theHamsta/nvim-dap-virtual-text",
+		"leoluz/nvim-dap-go",
+		{ "jay-babu/mason-nvim-dap.nvim", dependencies = { "mason-org/mason.nvim" } },
+	},
+	keys = {
+		{ "<leader>db", "<cmd>DapToggleBreakpoint<cr>", desc = "Toggle breakpoint" },
+		{ "<leader>dr", "<cmd>DapContinue<cr>", desc = "Continue" },
+		{ "<leader>do", "<cmd>DapStepOver<cr>", desc = "Step over" },
+		{ "<leader>di", "<cmd>DapStepInto<cr>", desc = "Step into" },
+		{
+			"<leader>dc",
+			function()
+				require("dapui").close()
+			end,
+			desc = "Close debug UI",
+		},
+	},
+	config = function()
+		local dap, dapui = require("dap"), require("dapui")
 
-    config = function()
-      require("mason-nvim-dap").setup({
-        ensure_installed = { "codelldb", "delve" },
-        handlers = {},
-      })
-    end,
-  },
-  {
-    "rcarriga/nvim-dap-ui",
-    requires = { "mfussenegger/nvim-dap" },
-    dependencies = {"nvim-neotest/nvim-nio"},
-    config = function()
-      local dap, dapui = require("dap"), require("dapui")
+		-- Configures adapters installed by Mason (codelldb, delve).
+		require("mason-nvim-dap").setup({ handlers = {} })
+		dapui.setup()
+		require("nvim-dap-virtual-text").setup({})
+		require("dap-go").setup()
 
-      dapui.setup()
-
-      dap.listeners.after.event_initialized["dapui_config"] = function()
-        dapui.open()
-      end
-      --[[ dap.listeners.before.event_terminated["dapui_config"] = function()
-				dapui.close()
-			end ]]
-      --[[ dap.listeners.before.event_exited["dapui_config"] = function()
-				dapui.close()
-			end ]]
-      -- Keybindings
-      vim.keymap.set("n", "<leader>db", ":DapToggleBreakpoint<cr>", {})
-
-      vim.keymap.set("n", "<leader>dr", ":DapContinue<cr>", {})
-
-      vim.keymap.set("n", "<leader>do", ":DapStepOver<cr>", {})
-      vim.keymap.set("n", "<leader>di", ":DapStepInto<cr>", {})
-
-      vim.keymap.set("n", "<leader>dc", function()
-        dapui.close()
-      end, {})
-    end,
-  },
-  {
-    "theHamsta/nvim-dap-virtual-text",
-    config = function()
-      require("nvim-dap-virtual-text").setup({})
-    end,
-  },
-  {
-    "leoluz/nvim-dap-go",
-    config = function()
-      require("dap-go").setup()
-    end,
-  }
+		dap.listeners.after.event_initialized["dapui_config"] = function()
+			dapui.open()
+		end
+	end,
 }

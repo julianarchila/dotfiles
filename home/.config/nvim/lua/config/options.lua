@@ -1,32 +1,46 @@
-vim.opt.nu = true
-vim.opt.relativenumber = true
+local opt = vim.opt
 
-vim.opt.tabstop = 2
-vim.opt.softtabstop = 2
-vim.opt.shiftwidth = 2
-vim.opt.expandtab = true
+opt.number = true
+opt.relativenumber = true
+opt.signcolumn = "yes"
+opt.scrolloff = 10
+opt.wrap = true
+opt.termguicolors = true
 
-vim.opt.smartindent = true
+opt.tabstop = 2
+opt.softtabstop = 2
+opt.shiftwidth = 2
+opt.expandtab = true
+opt.smartindent = true
 
-vim.opt.wrap = true
+opt.swapfile = false
+opt.backup = false
+opt.undodir = vim.env.HOME .. "/.vim/undodir"
+opt.undofile = true
 
-vim.opt.swapfile = false
-vim.opt.backup = false
-vim.opt.undodir = os.getenv("HOME") .. "/.vim/undodir"
-vim.opt.undofile = true
+opt.hlsearch = false
+opt.incsearch = true
+opt.isfname:append("@-@")
 
-vim.opt.hlsearch = false
-vim.opt.incsearch = true
+-- CursorHold (LSP document highlight) fires after this many ms.
+opt.updatetime = 250
 
-vim.opt.termguicolors = true
+-- Indent guides without a plugin.
+opt.list = true
+opt.listchars = { tab = "│ ", leadmultispace = "│ ", trail = "·", nbsp = "␣" }
 
-vim.opt.scrolloff = 10
-vim.opt.signcolumn = "yes"
-vim.opt.isfname:append("@-@")
+-- Treesitter folds, all open by default.
+opt.foldmethod = "expr"
+opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+opt.foldtext = ""
+opt.foldlevel = 99
+opt.foldlevelstart = 99
+opt.fillchars = { eob = " ", fold = " ", foldsep = " ", foldopen = "▾", foldclose = "▸" }
 
-vim.opt.updatetime = 50
-
-
-vim.g.mapleader = " "
-
-vim.cmd([[autocmd FileType * set formatoptions-=ro]])
+-- Don't continue comments on o/O or <CR>.
+vim.api.nvim_create_autocmd("FileType", {
+	group = vim.api.nvim_create_augroup("user-formatoptions", { clear = true }),
+	callback = function()
+		vim.opt_local.formatoptions:remove({ "r", "o" })
+	end,
+})
